@@ -1,16 +1,20 @@
+mod error;
 mod routes;
 mod state;
 
+use crate::state::AppState;
+use axum::http::{HeaderName, Method, header::CONTENT_TYPE};
 use axum::{
     Router,
     routing::{delete, get},
 };
 use sqlx::postgres::PgPoolOptions;
-
-use crate::state::AppState;
+use tower_http::cors::{Any, CorsLayer};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    tracing_subscriber::fmt::init();
+
     dotenvy::dotenv().ok();
 
     let database_url = std::env::var("DATABASE_URL")?;
@@ -22,16 +26,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     sqlx::migrate!().run(&pool).await?;
 
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods([Method::GET, Method::POST, Method::DELETE])
+        .allow_headers([CONTENT_TYPE, HeaderName::from_static("x-client")]);
+
     let app = Router::new()
         .route(
             "/monitors",
             get(routes::list_monitors).post(routes::create_monitor),
         )
         .route("/monitors/{id}", delete(routes::delete_monitor))
+        .layer(cors)
         .with_state(AppState { pool });
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
-    println!("Pulse backend is running on http://localhost:3000");
+    tracing::info!("server started");
     axum::serve(listener, app).await?;
 
     Ok(())
