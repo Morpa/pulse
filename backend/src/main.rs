@@ -2,9 +2,11 @@ mod checker;
 mod error;
 mod routes;
 mod state;
+mod telemetry;
 
 use crate::state::AppState;
 use axum::http::{HeaderName, Method, header::CONTENT_TYPE};
+use axum::middleware;
 use axum::{
     Router,
     routing::{delete, get},
@@ -15,6 +17,7 @@ use tower_http::cors::{Any, CorsLayer};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
+    let metrics_handle = telemetry::install_recorder();
 
     dotenvy::dotenv().ok();
 
@@ -45,6 +48,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             get(routes::list_monitors).post(routes::create_monitor),
         )
         .route("/monitors/{id}", delete(routes::delete_monitor))
+        .route_layer(middleware::from_fn(telemetry::track_http))
+        .route(
+            "/metrics",
+            get(move || std::future::ready(metrics_handle.render())),
+        )
         .layer(cors)
         .with_state(state);
 
