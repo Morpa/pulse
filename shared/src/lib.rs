@@ -7,7 +7,7 @@ pub struct Monitor {
     pub is_up: Option<bool>,
     pub status_code: Option<i32>,
     pub response_ms: Option<i32>,
-    pub check_secs_ago: Option<i64>,
+    pub checked_secs_ago: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,7 +50,7 @@ impl Monitor {
     }
 
     pub fn detail(&self) -> String {
-        let Some(secs) = self.check_secs_ago else {
+        let Some(secs) = self.checked_secs_ago else {
             return "wainting for the first check...".to_string();
         };
 
