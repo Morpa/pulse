@@ -1,4 +1,4 @@
-use crate::{error::AppError, state::AppState};
+use crate::{checker, error::AppError, state::AppState};
 use axum::{
     Json,
     extract::{Path, State},
@@ -74,6 +74,13 @@ pub async fn create_monitor(
     .await?;
 
     tracing::info!(client = %client_name(&headers),url = %monitor.url, "monitor added");
+
+    let (id, url) = (monitor.id, monitor.url.clone());
+    tokio::spawn(async move {
+        if let Err(err) = checker::check_one(&state, id, &url, None).await {
+            tracing::error!("error checking monitor {id}: {err}")
+        }
+    });
 
     Ok((StatusCode::CREATED, Json(monitor)))
 }
